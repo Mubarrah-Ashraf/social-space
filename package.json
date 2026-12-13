@@ -1,0 +1,21 @@
+{
+  "name": "socialspace-hci",
+  "version": "1.0.0",
+  "description": "SocialSpace: 2D Multi-User Virtual Environment for HCI Research on Avatar-Based Social Interaction Features",
+  "main": "server/index.js",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node tests/simulate_session.js",
+    "analyze": "node analysis/analyze_study.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.1"
+  }
+}

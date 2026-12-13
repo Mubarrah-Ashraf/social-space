@@ -1,0 +1,12 @@
+# Dependencies
+node_modules/
+
+# Recorded research session logs (keep anonymized data private, download via /admin)
+data/sessions/*.csv
+data/sessions/*.json
+analysis/output/
+
+# Environment & OS files
+.env
+.DS_Store
+Thumbs.db

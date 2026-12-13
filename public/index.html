@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SocialSpace — Multi-User Virtual Collaborative Environment</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <!-- Join Screen -->
+  <main id="joinScreen" class="join-wrapper">
+    <section class="join-card" aria-labelledby="joinTitle">
+      <h1 id="joinTitle">SocialSpace</h1>
+      <p class="join-subtitle">
+        Collaborative 2D Virtual Room for HCI Research
+      </p>
+
+      <form id="joinForm">
+        <div class="form-group">
+          <label for="participantIdInput">Participant ID (Anonymous)</label>
+          <input
+            id="participantIdInput"
+            type="text"
+            placeholder="e.g., P01"
+            maxlength="12"
+            required
+            autocomplete="off"
+          />
+          <span class="form-hint">Use your assigned study ID — do not enter your real name.</span>
+        </div>
+
+        <div class="form-group">
+          <label for="roomCodeInput">Room Code</label>
+          <input
+            id="roomCodeInput"
+            type="text"
+            value="G01"
+            placeholder="e.g., G01"
+            maxlength="16"
+            required
+            autocomplete="off"
+          />
+        </div>
+
+        <div class="form-group">
+          <label>Avatar Color</label>
+          <div id="colorPicker" class="color-picker" role="radiogroup" aria-label="Choose avatar color">
+            <button type="button" class="color-swatch selected" data-color="#2563eb" style="background:#2563eb" aria-label="Blue"></button>
+            <button type="button" class="color-swatch" data-color="#059669" style="background:#059669" aria-label="Emerald"></button>
+            <button type="button" class="color-swatch" data-color="#d97706" style="background:#d97706" aria-label="Amber"></button>
+            <button type="button" class="color-swatch" data-color="#7c3aed" style="background:#7c3aed" aria-label="Violet"></button>
+            <button type="button" class="color-swatch" data-color="#dc2626" style="background:#dc2626" aria-label="Crimson"></button>
+            <button type="button" class="color-swatch" data-color="#0891b2" style="background:#0891b2" aria-label="Teal"></button>
+          </div>
+        </div>
+
+        <div id="joinError" class="hidden" role="alert" style="margin-bottom:12px;padding:10px 12px;border-radius:8px;background:var(--danger-bg);border:1px solid #fca5a5;color:var(--danger);font-size:0.85rem;font-weight:600;"></div>
+
+        <button type="submit" class="btn btn-primary btn-full">Join Virtual Room</button>
+      </form>
+
+      <div class="privacy-note">
+        <strong>Privacy &amp; Safety:</strong> Participation is voluntary. You may mute any user or leave the room at any time. Interaction timings are logged using only your anonymous Participant ID.
+      </div>
+    </section>
+  </main>
+
+  <!-- Main Workspace -->
+  <div id="workspaceScreen" class="app-shell hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="brand">SocialSpace</span>
+        <span id="roomBadge" class="badge badge-room">Room: G01</span>
+        <span id="conditionBadge" class="badge badge-cond-a">Version A — Basic</span>
+        <span id="selfIdBadge" class="badge badge-room">You: P01</span>
+      </div>
+
+      <div class="topbar-right">
+        <div id="timerDisplay" class="timer-pill" role="timer" aria-live="polite">
+          ⏱ 07:00
+        </div>
+        <button id="leaveRoomBtn" type="button" class="btn btn-danger btn-sm">
+          Leave Room
+        </button>
+      </div>
+    </header>
+
+    <main class="workspace-grid">
+      <!-- Column 1: 2D Virtual Room + Version B Social Bar + Participants -->
+      <section class="panel" aria-label="Virtual Room">
+        <div class="panel-header">
+          <h2>Virtual Meeting Room</h2>
+          <span id="onlineCount" style="font-size:0.82rem;color:var(--text-muted);">0 online</span>
+        </div>
+
+        <div class="canvas-container">
+          <div id="boundaryToast" class="boundary-toast" role="status" aria-live="polite">
+            Personal space boundary active
+          </div>
+          <canvas
+            id="roomCanvas"
+            width="800"
+            height="500"
+            tabindex="0"
+            aria-label="2D virtual meeting room canvas. Use WASD or Arrow keys to move your avatar."
+          ></canvas>
+          <div class="controls-hint">
+            <span>Move: <strong>W A S D</strong> or <strong>Arrow Keys</strong> (or click inside room)</span>
+            <span id="versionHint">Control Condition (Version A)</span>
+          </div>
+        </div>
+
+        <!-- Version B Only: Gestures (4) + Personal Space Boundary -->
+        <div id="socialToolbar" class="social-toolbar hidden" aria-label="Social Interaction Controls">
+          <div class="social-toolbar-title">Social Interactions (Version B)</div>
+          <div class="gesture-row">
+            <button type="button" class="gesture-btn" data-gesture="wave" aria-label="Wave gesture, shortcut 1">
+              👋 Wave <span class="kbd">1</span>
+            </button>
+            <button type="button" class="gesture-btn" data-gesture="agree" aria-label="Agree gesture, shortcut 2">
+              👍 Agree <span class="kbd">2</span>
+            </button>
+            <button type="button" class="gesture-btn" data-gesture="hand" aria-label="Raise hand gesture, shortcut 3">
+              ✋ Hand <span class="kbd">3</span>
+            </button>
+            <button type="button" class="gesture-btn" data-gesture="smile" aria-label="Smile gesture, shortcut 4">
+              😊 Smile <span class="kbd">4</span>
+            </button>
+            <button type="button" class="gesture-btn" data-gesture="clear" aria-label="Clear active gesture, shortcut Escape">
+              ✕ Clear <span class="kbd">Esc</span>
+            </button>
+            <button type="button" id="personalSpaceBtn" class="gesture-btn space-toggle-btn" aria-pressed="false">
+              🛡️ Personal Space <span class="kbd">B</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Online Participants & Safety Controls (Available in BOTH Version A and B) -->
+        <div class="participants-strip">
+          <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;">
+            Participants &amp; Safety Controls
+          </div>
+          <ul id="participantList" class="participant-list"></ul>
+        </div>
+      </section>
+
+      <!-- Column 2: Collaborative Task Board -->
+      <section class="panel" aria-label="Collaborative Task Board">
+        <div class="panel-header">
+          <h2 id="taskTitle">Collaborative Task Board</h2>
+          <span id="rankProgress" style="font-size:0.82rem;font-weight:700;color:var(--primary);">0 / 5 ranked</span>
+        </div>
+
+        <div class="panel-body">
+          <div id="taskScenario" class="scenario-box">
+            Waiting for task details...
+          </div>
+
+          <div id="submissionBanner" class="submission-banner hidden"></div>
+
+          <div class="task-section-title">Group Top 5 Ranking (1 = Most Important)</div>
+          <ul id="rankedList" class="ranked-list"></ul>
+
+          <div class="task-section-title">Available Items (10 Total)</div>
+          <ul id="availableList" class="available-list"></ul>
+
+          <div class="task-footer">
+            <button id="submitTaskBtn" type="button" class="btn btn-success btn-full" disabled>
+              Submit Group Ranking (Select 5 Items)
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Column 3: Group Chat -->
+      <section class="panel chat-panel" aria-label="Group Text Chat">
+        <div class="panel-header">
+          <h2>Group Chat</h2>
+          <span id="muteStatusHint" style="font-size:0.78rem;color:var(--text-muted);"></span>
+        </div>
+
+        <div id="chatMessages" class="chat-messages" aria-live="polite"></div>
+
+        <form id="chatForm" class="chat-form">
+          <input
+            id="chatInput"
+            type="text"
+            placeholder="Type a message..."
+            maxlength="400"
+            autocomplete="off"
+            aria-label="Chat message"
+          />
+          <button type="submit" class="btn btn-primary btn-sm">Send</button>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/canvas.js"></script>
+  <script src="/js/taskBoard.js"></script>
+  <script src="/js/main.js"></script>
+</body>
+</html>
