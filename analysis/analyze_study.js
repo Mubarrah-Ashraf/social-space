@@ -201,6 +201,117 @@ function run() {
     ];
     console.table(summaryTable);
   }
+
+  analyzeSurveyResponses();
+}
+
+function parseCsvLine(line) {
+  const out = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inQuotes) {
+      if (ch === '"' && line[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        cur += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      out.push(cur);
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  out.push(cur);
+  return out;
+}
+
+function analyzeSurveyResponses() {
+  const surveyPath = path.join(SESSIONS_DIR, 'survey_responses.csv');
+  if (!fs.existsSync(surveyPath)) return;
+
+  const lines = fs.readFileSync(surveyPath, 'utf8').trim().split(/\r?\n/);
+  if (lines.length < 2) return;
+
+  const headers = parseCsvLine(lines[0]);
+  const idx = (name) => headers.indexOf(name);
+
+  const byPid = new Map();
+  for (let i = 1; i < lines.length; i++) {
+    if (!lines[i].trim()) continue;
+    const cols = parseCsvLine(lines[i]);
+    const pid = cols[idx('participant_id')];
+    const cond = cols[idx('condition')];
+    if (!pid || (cond !== 'A' && cond !== 'B')) continue;
+    if (!byPid.has(pid)) byPid.set(pid, { A: null, B: null });
+    byPid.get(pid)[cond] = {
+      group_code: cols[idx('group_code')],
+      sp: Number(cols[idx('social_presence_mean')]),
+      sus: Number(cols[idx('sus_score')]),
+      seq: Number(cols[idx('seq_score')]),
+      comfort: Number(cols[idx('comfort_mean')])
+    };
+  }
+
+  const surveyPaired = [];
+  for (const [pid, data] of byPid.entries()) {
+    if (!data.A || !data.B) continue;
+    surveyPaired.push({
+      participant_id: pid,
+      group_code: data.A.group_code || data.B.group_code,
+      sp_a: data.A.sp,
+      sp_b: data.B.sp,
+      sus_a: data.A.sus,
+      sus_b: data.B.sus,
+      seq_a: data.A.seq,
+      seq_b: data.B.seq,
+      comfort_a: data.A.comfort,
+      comfort_b: data.B.comfort
+    });
+  }
+
+  if (!fs.existsSync(OUTPUT_DIR)) {
+    fs.mkdirSync(OUTPUT_DIR, { recursive: true });
+  }
+
+  const header =
+    'participant_id,group_code,sp_a,sp_b,sus_a,sus_b,seq_a,seq_b,comfort_a,comfort_b\n';
+  const body = surveyPaired
+    .map((r) =>
+      [
+        r.participant_id,
+        r.group_code,
+        r.sp_a,
+        r.sp_b,
+        r.sus_a,
+        r.sus_b,
+        r.seq_a,
+        r.seq_b,
+        r.comfort_a,
+        r.comfort_b
+      ].join(',')
+    )
+    .join('\n');
+
+  const outPath = path.join(OUTPUT_DIR, 'jamovi_survey_paired.csv');
+  fs.writeFileSync(outPath, header + body + (surveyPaired.length ? '\n' : ''), 'utf8');
+  console.log(`  -> ${outPath} (${surveyPaired.length} paired participants)\n`);
+
+  if (surveyPaired.length > 0) {
+    console.table([
+      formatSummary('Social Presence (1-5)', surveyPaired.map((r) => r.sp_a), surveyPaired.map((r) => r.sp_b)),
+      formatSummary('SUS Usability (0-100)', surveyPaired.map((r) => r.sus_a), surveyPaired.map((r) => r.sus_b)),
+      formatSummary('SEQ Ease (1-7)', surveyPaired.map((r) => r.seq_a), surveyPaired.map((r) => r.seq_b)),
+      formatSummary('Social Comfort (1-5)', surveyPaired.map((r) => r.comfort_a), surveyPaired.map((r) => r.comfort_b))
+    ]);
+  }
 }
 
 run();

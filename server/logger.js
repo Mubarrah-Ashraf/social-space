@@ -134,6 +134,100 @@ class ResearchLogger {
   }
 
   /**
+   * Computes exact SUS (0-100), Social Presence mean, and Comfort mean,
+   * then appends an anonymized row to data/sessions/survey_responses.csv.
+   */
+  appendSurveyResponse(payload) {
+    ensureDir();
+    const surveyPath = path.join(SESSIONS_DIR, 'survey_responses.csv');
+
+    const sp = Array.isArray(payload.sp) ? payload.sp.map(Number) : [];
+    const sus = Array.isArray(payload.sus) ? payload.sus.map(Number) : [];
+    const comfort = Array.isArray(payload.comfort) ? payload.comfort.map(Number) : [];
+    const seq = Number(payload.seq);
+
+    if (sp.length !== 8 || sus.length !== 10 || comfort.length !== 5 || !Number.isFinite(seq)) {
+      throw new Error('Incomplete questionnaire ratings');
+    }
+
+    const socialPresenceMean = Number((sp.reduce((a, b) => a + b, 0) / sp.length).toFixed(2));
+    const comfortMean = Number((comfort.reduce((a, b) => a + b, 0) / comfort.length).toFixed(2));
+
+    // Exact Brooke (1996) SUS scoring formula
+    let susSum = 0;
+    sus.forEach((val, idx) => {
+      susSum += idx % 2 === 0 ? val - 1 : 5 - val;
+    });
+    const susScore = Number((susSum * 2.5).toFixed(1));
+
+    const headerCols = [
+      'timestamp_iso',
+      'participant_id',
+      'group_code',
+      'condition',
+      'task_id',
+      'age',
+      'experience',
+      'social_presence_mean',
+      'sus_score',
+      'seq_score',
+      'comfort_mean',
+      ...Array.from({ length: 8 }, (_, i) => `sp_${i + 1}`),
+      ...Array.from({ length: 10 }, (_, i) => `sus_${i + 1}`),
+      ...Array.from({ length: 5 }, (_, i) => `comfort_${i + 1}`),
+      'feedback_liked',
+      'feedback_improve'
+    ];
+
+    if (!fs.existsSync(surveyPath)) {
+      fs.writeFileSync(surveyPath, headerCols.join(',') + '\n', 'utf8');
+    }
+
+    const cleanPid = String(payload.participantId || 'P01')
+      .trim()
+      .replace(/[^a-zA-Z0-9_-]/g, '')
+      .slice(0, 12);
+    const cleanGroup = String(payload.groupCode || 'G01')
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9_-]/g, '')
+      .slice(0, 16);
+    const condition = payload.condition === 'B' ? 'B' : 'A';
+    const taskId = String(payload.taskId || 'island').replace(/[^a-zA-Z0-9_-]/g, '');
+
+    const row = [
+      new Date().toISOString(),
+      cleanPid,
+      cleanGroup,
+      condition,
+      taskId,
+      payload.age || '',
+      payload.experience || '',
+      socialPresenceMean,
+      susScore,
+      seq,
+      comfortMean,
+      ...sp,
+      ...sus,
+      ...comfort,
+      String(payload.liked || '').replace(/\r?\n/g, ' ').slice(0, 500),
+      String(payload.improve || '').replace(/\r?\n/g, ' ').slice(0, 500)
+    ]
+      .map(escapeCsv)
+      .join(',');
+
+    fs.appendFileSync(surveyPath, row + '\n', 'utf8');
+
+    return {
+      participantId: cleanPid,
+      groupCode: cleanGroup,
+      condition,
+      taskId,
+      scores: { socialPresenceMean, susScore, seq, comfortMean }
+    };
+  }
+
+  /**
    * Lists all saved session files for the /admin download panel.
    */
   listSessionFiles() {

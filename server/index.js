@@ -1,8 +1,9 @@
 /**
- * SocialSpace — Main Express + Socket.IO Server.
+ * SocialSpace — Main Express + Socket.IO Server (Unified Single-App Edition).
  *
  * Hosts the 2D multi-user virtual environment (Version A & Version B),
- * the Researcher Control Panel (/admin), and automated CSV/JSON research logging.
+ * built-in Experiment Controls, Post-Task Questionnaire (/survey),
+ * and automated CSV/JSON research logging.
  */
 
 const http = require('http');
@@ -13,7 +14,6 @@ const { Server } = require('socket.io');
 
 const { ResearchLogger } = require('./logger');
 const { RoomManager } = require('./roomManager');
-const { TASKS } = require('./tasks');
 
 function getLanUrls(port) {
   const urls = [`http://localhost:${port}`];
@@ -39,29 +39,28 @@ function createSocialSpaceServer() {
   app.use(express.json());
   app.use(express.static(path.join(__dirname, '..', 'public')));
 
-  app.get('/admin', (_req, res) => {
-    res.sendFile(path.join(__dirname, '..', 'public', 'admin.html'));
+  app.get('/survey', (_req, res) => {
+    res.sendFile(path.join(__dirname, '..', 'public', 'survey.html'));
+  });
+
+  app.post('/api/survey', (req, res) => {
+    try {
+      const saved = logger.appendSurveyResponse(req.body || {});
+      return res.json({ ok: true, ...saved });
+    } catch (err) {
+      return res.status(400).json({ ok: false, error: err.message || 'Invalid survey data' });
+    }
   });
 
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok', rooms: roomManager.rooms.size });
   });
 
-  app.get('/api/admin/state', (_req, res) => {
-    const port = server.address()?.port || process.env.PORT || 3000;
-    res.json({
-      rooms: roomManager.serializeAllRoomsForAdmin(),
-      files: logger.listSessionFiles(),
-      tasks: Object.values(TASKS).map(({ id, title, durationSeconds }) => ({
-        id,
-        title,
-        durationSeconds
-      })),
-      lanUrls: getLanUrls(port)
-    });
+  app.get('/api/logs', (_req, res) => {
+    res.json({ files: logger.listSessionFiles() });
   });
 
-  app.get('/api/admin/files/:filename', (req, res) => {
+  app.get('/api/logs/:filename', (req, res) => {
     const filePath = logger.getSafeFilePath(req.params.filename);
     if (!filePath) {
       return res.status(404).json({ error: 'Log file not found' });
@@ -69,54 +68,12 @@ function createSocialSpaceServer() {
     return res.download(filePath);
   });
 
-  function broadcastAdminState() {
-    io.to('__ADMIN__').emit('admin:state', {
-      rooms: roomManager.serializeAllRoomsForAdmin(),
-      files: logger.listSessionFiles()
-    });
-  }
-
   function broadcastRoomState(room) {
     io.to(room.roomCode).emit('room:state', roomManager.serializeRoomForClients(room));
-    broadcastAdminState();
   }
 
   io.on('connection', (socket) => {
-    // --- Researcher Admin Events ---
-    socket.on('admin:subscribe', () => {
-      socket.join('__ADMIN__');
-      socket.emit('admin:state', {
-        rooms: roomManager.serializeAllRoomsForAdmin(),
-        files: logger.listSessionFiles()
-      });
-    });
-
-    socket.on('admin:configureRoom', ({ roomCode, condition, taskId }) => {
-      const room = roomManager.configureRoom(roomCode, { condition, taskId });
-      broadcastRoomState(room);
-    });
-
-    socket.on('admin:timerStart', ({ roomCode }) => {
-      const room = roomManager.startTimer(roomCode);
-      broadcastRoomState(room);
-    });
-
-    socket.on('admin:timerPause', ({ roomCode }) => {
-      const room = roomManager.pauseTimer(roomCode);
-      broadcastRoomState(room);
-    });
-
-    socket.on('admin:timerReset', ({ roomCode }) => {
-      const room = roomManager.resetTimer(roomCode);
-      broadcastRoomState(room);
-    });
-
-    socket.on('admin:forceSubmit', ({ roomCode }) => {
-      const { room } = roomManager.submitTask(roomCode, 'RESEARCHER');
-      broadcastRoomState(room);
-    });
-
-    // --- Participant Events ---
+    // --- Join & Leave ---
     socket.on('room:join', ({ roomCode, participantId, color }, ack) => {
       const result = roomManager.addParticipant(roomCode, socket.id, {
         participantId,
@@ -156,6 +113,36 @@ function createSocialSpaceServer() {
       }
     });
 
+    // --- Built-in Experiment Controls (Version A/B, Task Switcher, Timer) ---
+    socket.on('room:configure', ({ condition, taskId }) => {
+      const found = roomManager.findParticipantRoom(socket.id);
+      if (!found) return;
+      const room = roomManager.configureRoom(found.room.roomCode, { condition, taskId });
+      broadcastRoomState(room);
+    });
+
+    socket.on('timer:start', () => {
+      const found = roomManager.findParticipantRoom(socket.id);
+      if (!found) return;
+      const room = roomManager.startTimer(found.room.roomCode);
+      broadcastRoomState(room);
+    });
+
+    socket.on('timer:pause', () => {
+      const found = roomManager.findParticipantRoom(socket.id);
+      if (!found) return;
+      const room = roomManager.pauseTimer(found.room.roomCode);
+      broadcastRoomState(room);
+    });
+
+    socket.on('timer:reset', () => {
+      const found = roomManager.findParticipantRoom(socket.id);
+      if (!found) return;
+      const room = roomManager.resetTimer(found.room.roomCode);
+      broadcastRoomState(room);
+    });
+
+    // --- Avatar Movement, Gestures & Personal Space ---
     socket.on('avatar:move', ({ x, y }) => {
       const result = roomManager.moveParticipant(socket.id, x, y);
       if (!result) return;
@@ -181,7 +168,6 @@ function createSocialSpaceServer() {
         gesture: participant.gesture,
         gestureUpdatedAt: participant.gestureUpdatedAt
       });
-      broadcastAdminState();
     });
 
     socket.on('avatar:personalSpace', ({ enabled }) => {
@@ -193,22 +179,21 @@ function createSocialSpaceServer() {
         participantId: participant.participantId,
         personalSpace: participant.personalSpace
       });
-      broadcastAdminState();
     });
 
+    // --- Chat & Safety Controls ---
     socket.on('chat:send', ({ text }) => {
       const result = roomManager.addChatMessage(socket.id, text);
       if (!result) return;
       const { room, message } = result;
       io.to(room.roomCode).emit('chat:message', message);
-      broadcastAdminState();
     });
 
     socket.on('safety:mute', ({ targetParticipantId, muted }) => {
       roomManager.logMuteAction(socket.id, targetParticipantId, Boolean(muted));
-      broadcastAdminState();
     });
 
+    // --- Collaborative Task Board ---
     socket.on('task:update', ({ action, itemId }) => {
       const result = roomManager.updateRanking(socket.id, action, itemId);
       if (!result || !result.changed) return;
@@ -223,7 +208,6 @@ function createSocialSpaceServer() {
           durationSeconds: room.timer.durationSeconds
         });
       }
-      broadcastAdminState();
     });
 
     socket.on('task:submit', () => {
@@ -256,7 +240,6 @@ function createSocialSpaceServer() {
           remainingSeconds: remaining,
           durationSeconds: room.timer.durationSeconds
         });
-        broadcastAdminState();
       }
     }
   }, 1000);
@@ -277,12 +260,12 @@ if (require.main === module) {
     console.log('\n=================================================');
     console.log('  SocialSpace HCI Server is running!');
     console.log('=================================================');
-    console.log('  Participant URLs (share on local Wi-Fi):');
+    console.log('  App URLs (share on local Wi-Fi or via tunnel):');
     for (const url of getLanUrls(PORT)) {
       console.log(`    -> ${url}`);
     }
-    console.log(`  Researcher Admin Panel:`);
-    console.log(`    -> http://localhost:${PORT}/admin`);
+    console.log(`  Post-Task Survey Form:`);
+    console.log(`    -> http://localhost:${PORT}/survey`);
     console.log('=================================================\n');
   });
 }

@@ -25,6 +25,18 @@
   const conditionBadge = document.getElementById('conditionBadge');
   const selfIdBadge = document.getElementById('selfIdBadge');
   const timerDisplay = document.getElementById('timerDisplay');
+  const toggleExpControlsBtn = document.getElementById('toggleExpControlsBtn');
+  const expControlsBar = document.getElementById('expControlsBar');
+  const switchCondABtn = document.getElementById('switchCondABtn');
+  const switchCondBBtn = document.getElementById('switchCondBBtn');
+  const expTaskSelect = document.getElementById('expTaskSelect');
+  const expTimerStartBtn = document.getElementById('expTimerStartBtn');
+  const expTimerPauseBtn = document.getElementById('expTimerPauseBtn');
+  const expTimerResetBtn = document.getElementById('expTimerResetBtn');
+  const toggleLogsBtn = document.getElementById('toggleLogsBtn');
+  const logsDrawer = document.getElementById('logsDrawer');
+  const refreshLogsBtn = document.getElementById('refreshLogsBtn');
+  const logsList = document.getElementById('logsList');
   const leaveRoomBtn = document.getElementById('leaveRoomBtn');
   const onlineCount = document.getElementById('onlineCount');
   const versionHint = document.getElementById('versionHint');
@@ -104,9 +116,66 @@
     socket.emit('room:leave');
     currentRoomState = null;
     mutedParticipantIds.clear();
+    expControlsBar.classList.add('hidden');
+    logsDrawer.classList.add('hidden');
     workspaceScreen.classList.add('hidden');
     joinScreen.classList.remove('hidden');
   });
+
+  // Built-in Experiment Controls (Version A/B switcher, Task selector, Timer, Logs)
+  toggleExpControlsBtn.addEventListener('click', () => {
+    const isHidden = expControlsBar.classList.toggle('hidden');
+    toggleExpControlsBtn.setAttribute('aria-expanded', String(!isHidden));
+  });
+
+  switchCondABtn.addEventListener('click', () => {
+    if (!currentRoomState) return;
+    socket.emit('room:configure', { condition: 'A', taskId: expTaskSelect.value });
+  });
+
+  switchCondBBtn.addEventListener('click', () => {
+    if (!currentRoomState) return;
+    socket.emit('room:configure', { condition: 'B', taskId: expTaskSelect.value });
+  });
+
+  expTaskSelect.addEventListener('change', () => {
+    if (!currentRoomState) return;
+    socket.emit('room:configure', {
+      condition: currentRoomState.condition,
+      taskId: expTaskSelect.value
+    });
+  });
+
+  expTimerStartBtn.addEventListener('click', () => socket.emit('timer:start'));
+  expTimerPauseBtn.addEventListener('click', () => socket.emit('timer:pause'));
+  expTimerResetBtn.addEventListener('click', () => socket.emit('timer:reset'));
+
+  async function loadLogFiles() {
+    try {
+      const res = await fetch('/api/logs');
+      const data = await res.json();
+      const files = data.files || [];
+      if (!files.length) {
+        logsList.innerHTML = '<span style="color:var(--text-muted);">No log files recorded yet.</span>';
+        return;
+      }
+      logsList.innerHTML = files
+        .map(
+          (f) =>
+            `<a class="btn btn-sm" href="/api/logs/${encodeURIComponent(f.filename)}" download>↓ ${escapeHtml(f.filename)}</a>`
+        )
+        .join('');
+    } catch {
+      logsList.textContent = 'Could not load log files.';
+    }
+  }
+
+  toggleLogsBtn.addEventListener('click', () => {
+    const hidden = logsDrawer.classList.toggle('hidden');
+    if (!hidden) loadLogFiles();
+  });
+
+  refreshLogsBtn.addEventListener('click', loadLogFiles);
 
   // Version B Gesture Toolbar
   socialToolbar.addEventListener('click', (e) => {
@@ -240,6 +309,13 @@
       socialToolbar.classList.add('hidden');
     }
 
+    // Sync built-in Experiment Controls bar
+    switchCondABtn.classList.toggle('btn-primary', !isEnhanced);
+    switchCondBBtn.classList.toggle('btn-primary', isEnhanced);
+    if (state.task && state.task.id) {
+      expTaskSelect.value = state.task.id;
+    }
+
     roomCanvas.setState({
       condition: state.condition,
       selfSocketId: socket.id,
@@ -252,7 +328,12 @@
       task: state.task,
       rankedIds: state.rankedIds,
       submitted: state.submitted,
-      submissionResult: state.submissionResult
+      submissionResult: state.submissionResult,
+      meta: {
+        participantId: selfParticipantId || '',
+        roomCode: state.roomCode,
+        condition: state.condition
+      }
     });
 
     renderTimer(state.timer);

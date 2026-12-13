@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SocialSpace — Post-Task Research Questionnaire</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+  <style>
+    .survey-wrap {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 24px 18px 48px;
+    }
+    .survey-header {
+      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+      color: #ffffff;
+      border-radius: 14px;
+      padding: 22px 26px;
+      margin-bottom: 18px;
+    }
+    .survey-header h1 {
+      margin: 0 0 6px;
+      font-size: 1.4rem;
+    }
+    .survey-header p {
+      margin: 0;
+      color: #cbd5e1;
+      font-size: 0.9rem;
+    }
+    .survey-card {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px 22px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow);
+    }
+    .survey-card h2 {
+      margin: 0 0 4px;
+      font-size: 1.02rem;
+      color: #0f172a;
+    }
+    .section-desc {
+      margin: 0 0 14px;
+      font-size: 0.83rem;
+      color: var(--text-muted);
+    }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+    @media (max-width: 600px) {
+      .meta-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .likert-item {
+      padding: 12px 0;
+      border-top: 1px solid #f1f5f9;
+    }
+    .likert-item:first-of-type {
+      border-top: none;
+    }
+    .likert-question {
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: #1e293b;
+    }
+    .likert-scale {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .scale-anchor {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      min-width: 90px;
+    }
+    .scale-anchor.right {
+      text-align: right;
+    }
+    .likert-pill {
+      position: relative;
+    }
+    .likert-pill input {
+      position: absolute;
+      opacity: 0;
+    }
+    .likert-pill span {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 38px;
+      height: 36px;
+      border-radius: 8px;
+      border: 1.5px solid #cbd5e1;
+      background: #f8fafc;
+      font-weight: 700;
+      font-size: 0.88rem;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    .likert-pill input:checked + span {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+    .likert-pill input:focus-visible + span {
+      outline: 3px solid var(--primary);
+      outline-offset: 2px;
+    }
+    textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 0.9rem;
+      resize: vertical;
+      min-height: 70px;
+    }
+    .thank-you-box {
+      text-align: center;
+      padding: 36px 24px;
+    }
+    .thank-you-box h2 {
+      font-size: 1.4rem;
+      color: var(--success);
+      margin-bottom: 8px;
+    }
+  </style>
+</head>
+<body>
+  <main class="survey-wrap">
+    <header class="survey-header">
+      <h1>SocialSpace — Post-Task Questionnaire</h1>
+      <p>Anonymous HCI Research Form · Takes ~3 minutes · Fill once after Version A and once after Version B</p>
+    </header>
+
+    <div id="thankYouCard" class="survey-card thank-you-box hidden">
+      <h2>✓ Response Recorded Successfully!</h2>
+      <p id="thankYouSummary" style="color:var(--text-muted);margin-bottom:18px;"></p>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+        <button id="fillAnotherBtn" type="button" class="btn btn-primary">Submit Another Response</button>
+        <a href="/" class="btn">Back to Virtual Room</a>
+      </div>
+    </div>
+
+    <form id="surveyForm">
+      <!-- Participant & Condition Info -->
+      <section class="survey-card">
+        <h2>1. Participant &amp; Session Details</h2>
+        <p class="section-desc">Use your anonymous Participant ID (e.g., P01–P04). Do not enter your real name.</p>
+
+        <div class="meta-grid">
+          <div class="form-group">
+            <label for="sParticipantId">Participant ID *</label>
+            <input id="sParticipantId" type="text" placeholder="e.g., P01" required maxlength="12" />
+          </div>
+          <div class="form-group">
+            <label for="sGroupCode">Room / Group Code *</label>
+            <input id="sGroupCode" type="text" value="G01" required maxlength="16" />
+          </div>
+          <div class="form-group">
+            <label for="sCondition">Version Just Completed *</label>
+            <select id="sCondition" required>
+              <option value="A">Version A — Basic (Control)</option>
+              <option value="B">Version B — Socially Enhanced</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="sTask">Task Just Completed *</label>
+            <select id="sTask" required>
+              <option value="island">Task 1: Island Survival</option>
+              <option value="mountain">Task 2: Mountain Emergency</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="sAge">Age (Optional)</label>
+            <input id="sAge" type="number" min="16" max="60" placeholder="e.g., 21" />
+          </div>
+          <div class="form-group">
+            <label for="sExperience">Prior Virtual Space Experience</label>
+            <select id="sExperience">
+              <option value="Never">Never</option>
+              <option value="Once or twice">Once or twice</option>
+              <option value="Occasionally">Occasionally</option>
+              <option value="Frequently">Frequently</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section A: Social Presence -->
+      <section class="survey-card">
+        <h2>2. Social Presence (1 = Strongly Disagree, 5 = Strongly Agree)</h2>
+        <p class="section-desc">Adapted from Networked Minds Social Presence Inventory subscales.</p>
+        <div id="spQuestions"></div>
+      </section>
+
+      <!-- Section B: SUS -->
+      <section class="survey-card">
+        <h2>3. System Usability Scale — SUS (1 = Strongly Disagree, 5 = Strongly Agree)</h2>
+        <p class="section-desc">Standard 10-item validated usability instrument (Brooke, 1996).</p>
+        <div id="susQuestions"></div>
+      </section>
+
+      <!-- Section C: SEQ -->
+      <section class="survey-card">
+        <h2>4. Single Ease Question — SEQ (1 = Very Difficult, 7 = Very Easy)</h2>
+        <p class="section-desc">Overall perceived difficulty of completing the group ranking task.</p>
+        <div id="seqQuestion"></div>
+      </section>
+
+      <!-- Section D: Comfort & Personal Space -->
+      <section class="survey-card">
+        <h2>5. Social Comfort &amp; Personal Space (1 = Strongly Disagree, 5 = Strongly Agree)</h2>
+        <p class="section-desc">Perceived safety, comfort, and communication control.</p>
+        <div id="comfortQuestions"></div>
+      </section>
+
+      <!-- Section E: Optional Written Feedback -->
+      <section class="survey-card">
+        <h2>6. Quick Written Feedback (Optional — Replaces Interview)</h2>
+        <div class="form-group">
+          <label for="sLiked">What did you like most about this version?</label>
+          <textarea id="sLiked" placeholder="e.g., Gestures made it faster to agree, or simple layout..."></textarea>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label for="sImprove">Did anything distract you or feel uncomfortable? Any suggestions?</label>
+          <textarea id="sImprove" placeholder="e.g., Personal space boundary was helpful / nothing distracting..."></textarea>
+        </div>
+      </section>
+
+      <div id="surveyError" class="hidden" role="alert" style="margin-bottom:12px;padding:10px 14px;border-radius:8px;background:var(--danger-bg);border:1px solid #fca5a5;color:var(--danger);font-weight:600;font-size:0.88rem;"></div>
+
+      <button type="submit" class="btn btn-primary btn-full" style="font-size:1rem;padding:13px;">
+        Submit Questionnaire
+      </button>
+    </form>
+  </main>
+
+  <script src="/js/survey.js"></script>
+</body>
+</html>

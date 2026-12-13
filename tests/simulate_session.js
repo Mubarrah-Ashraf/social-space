@@ -46,26 +46,53 @@ async function runTests() {
     // 1. Check HTTP endpoints
     const healthRes = await fetch(`${baseUrl}/api/health`);
     assert.strictEqual(healthRes.status, 200, 'Health endpoint should return 200');
-    const adminHtmlRes = await fetch(`${baseUrl}/admin`);
-    assert.strictEqual(adminHtmlRes.status, 200, '/admin page should return 200');
+    const logsRes = await fetch(`${baseUrl}/api/logs`);
+    assert.strictEqual(logsRes.status, 200, '/api/logs endpoint should return 200');
+    const surveyHtmlRes = await fetch(`${baseUrl}/survey`);
+    assert.strictEqual(surveyHtmlRes.status, 200, '/survey page should return 200');
 
-    // 2. Connect Admin + 3 Participants
-    const admin = ioClient(baseUrl);
+    // Verify POST /api/survey exact SUS computation (all 5s on odd, all 1s on even -> 100.0)
+    const surveyBackupPath = path.join(SESSIONS_DIR, 'survey_responses.csv');
+    const hadSurveyFile = fs.existsSync(surveyBackupPath);
+    const prevSurveyContent = hadSurveyFile ? fs.readFileSync(surveyBackupPath, 'utf8') : null;
+
+    const surveyRes = await fetch(`${baseUrl}/api/survey`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        participantId: 'TESTP01',
+        groupCode: createdRoomCode,
+        condition: 'B',
+        taskId: 'island',
+        age: '21',
+        experience: 'Occasionally',
+        sp: [4, 4, 4, 4, 4, 4, 4, 4],
+        sus: [5, 1, 5, 1, 5, 1, 5, 1, 5, 1],
+        seq: 6,
+        comfort: [5, 5, 5, 5, 5],
+        liked: 'Clean gestures',
+        improve: 'None'
+      })
+    });
+    const surveyJson = await surveyRes.json();
+    assert.strictEqual(surveyJson.ok, true, 'Survey POST should succeed');
+    assert.strictEqual(surveyJson.scores.susScore, 100, 'Perfect SUS answers should score 100');
+    assert.strictEqual(surveyJson.scores.socialPresenceMean, 4, 'SP mean should be 4');
+
+    // Restore survey_responses.csv so test data doesn't pollute real study data
+    if (hadSurveyFile) {
+      fs.writeFileSync(surveyBackupPath, prevSurveyContent, 'utf8');
+    } else if (fs.existsSync(surveyBackupPath)) {
+      fs.unlinkSync(surveyBackupPath);
+    }
+
+    // 2. Connect 3 Participants (no separate admin panel needed)
     const p1 = ioClient(baseUrl);
     const p2 = ioClient(baseUrl);
     const p3 = ioClient(baseUrl);
-    clients.push(admin, p1, p2, p3);
+    clients.push(p1, p2, p3);
 
     await Promise.all(clients.map((c) => waitForEvent(c, 'connect')));
-    admin.emit('admin:subscribe');
-
-    // Configure Version A + Island Survival
-    admin.emit('admin:configureRoom', {
-      roomCode: createdRoomCode,
-      condition: 'A',
-      taskId: 'island'
-    });
-    await wait(120);
 
     // Join 3 participants
     const join = (sock, id, color) =>
@@ -85,8 +112,10 @@ async function runTests() {
     assert.strictEqual(j3.state.participants.length, 3, 'Room should have 3 participants');
     assert.strictEqual(j3.state.condition, 'A', 'Room should start in Version A');
 
-    // Start Timer
-    admin.emit('admin:timerStart', { roomCode: createdRoomCode });
+    // Configure Version A + Island Survival and start timer from built-in Experiment Controls
+    p1.emit('room:configure', { condition: 'A', taskId: 'island' });
+    await wait(120);
+    p1.emit('timer:start');
     await wait(120);
 
     // Test Avatar Movement Sync
@@ -122,21 +151,20 @@ async function runTests() {
     const submittedStateA = await submitPromise;
     assert.strictEqual(submittedStateA.submissionResult.totalScore, 100, 'Perfect Island ranking should score 100');
 
-    // 3. Switch to Version B + Mountain Emergency
+    // 3. Switch to Version B + Mountain Emergency via built-in Experiment Controls
     const switchPromise = waitForEvent(
       p1,
       'room:state',
       (s) => s.condition === 'B' && s.task.id === 'mountain' && s.submitted === false
     );
-    admin.emit('admin:configureRoom', {
-      roomCode: createdRoomCode,
+    p1.emit('room:configure', {
       condition: 'B',
       taskId: 'mountain'
     });
     const stateB = await switchPromise;
     assert.strictEqual(stateB.rankedIds.length, 0, 'Ranking should reset on condition switch');
 
-    admin.emit('admin:timerStart', { roomCode: createdRoomCode });
+    p1.emit('timer:start');
     await wait(100);
 
     // Test all 4 Version B gestures
@@ -202,7 +230,7 @@ async function runTests() {
     }
 
     console.log('ALL TESTS PASSED!');
-    console.log('  - HTTP & /admin endpoints verified');
+    console.log('  - HTTP, /survey & /api/logs endpoints verified');
     console.log('  - Version A (Control): movement, chat, strict gesture block, Island rubric (100/100)');
     console.log('  - Version B (Enhanced): 4 gestures, personal space collision blocking, Mountain rubric (100/100)');
     console.log('  - Privacy-by-design CSV & JSON logging verified (raw chat text excluded)');

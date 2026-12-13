@@ -1,14 +1,14 @@
 # SocialSpace — Multi-User Virtual Environment for HCI Research
 
-**Research Title:** *Evaluating the Impact of Avatar-Based Social Interaction Features on Social Presence and Collaboration in Multi-User Virtual Environments*
+**Research Title:** *Impact of Avatar-Based Social Interaction Features on Social Presence and Collaboration in Multi-User Virtual Spaces*
 
 SocialSpace is a lightweight, browser-based 2D multiplayer virtual meeting room built with **Node.js, Express, Socket.IO, HTML5 Canvas, and CSS/JavaScript** for within-subject HCI experimentation.
 
 ---
 
-## Quick Start (Running on Your Laptop)
+## Quick Start (Single-URL App)
 
-1. **Install dependencies** (already done if `node_modules/` exists):
+1. **Install dependencies:**
    ```bash
    npm install
    ```
@@ -16,12 +16,11 @@ SocialSpace is a lightweight, browser-based 2D multiplayer virtual meeting room 
    ```bash
    npm start
    ```
-3. **Connect participants on the same Wi-Fi / hotspot:**
-   - The terminal prints your laptop's local network URL (e.g., `http://192.168.1.10:3000`).
-   - Open that URL on each participant's laptop.
-4. **Open the Researcher Control Panel on your laptop:**
-   - Open `http://localhost:3000/admin` in your browser.
-   - Configure the Room Code (e.g., `G01`), Condition (`Version A` or `Version B`), and Task (`Practice`, `Island Survival`, or `Mountain Emergency`), then click **▶ Start Timer**.
+3. **Open in browser:**
+   - **Virtual Room (Version A & B + Built-in Experiment Controls):** `http://localhost:3000` (or the local Wi-Fi IP printed in your terminal)
+   - **Post-Task Questionnaire Form:** `http://localhost:3000/survey` (also linked automatically after submitting a task)
+4. **Switch Conditions & Download Logs:**
+   - Click **⚙️ Experiment Controls** in the top bar inside any room to switch between **Version A (Basic)** and **Version B (Enhanced)**, select **Practice / Island / Mountain**, start/pause/reset the 7-minute timer, or download recorded CSV/JSON logs.
 
 ---
 
@@ -29,7 +28,7 @@ SocialSpace is a lightweight, browser-based 2D multiplayer virtual meeting room 
 
 | Feature | Version A (Basic — Control) | Version B (Socially Enhanced — Experimental) |
 | :--- | :---: | :---: |
-| Anonymous Participant ID & Room Join | ✅ | ✅ |
+| Unique Anonymous Participant ID & Room Join | ✅ | ✅ |
 | 2D Virtual Meeting Room & WASD/Arrow Movement | ✅ | ✅ |
 | Real-Time Multiplayer Sync & Group Text Chat | ✅ | ✅ |
 | Shared Collaborative Ranking Board (10 → Top 5) | ✅ | ✅ |
@@ -39,14 +38,14 @@ SocialSpace is a lightweight, browser-based 2D multiplayer virtual meeting room 
 
 ---
 
-## Automated Verification & Data Analysis
+## Automated Testing & Data Analysis
 
-- **Run end-to-end 3-client automated test suite:**
+- **Run automated 3-client test suite:**
   ```bash
   npm test
   ```
-- **Aggregate session logs into Jamovi-ready CSVs:**
+- **Aggregate session logs & survey responses into Jamovi-ready CSVs:**
   ```bash
   npm run analyze
   ```
-- **Research Instruments & Templates:** See the [`research/`](./research/) folder for consent forms, 40-min protocol, counterbalancing schedule, questionnaires (Social Presence, SUS, SEQ, Comfort), interview guide, rubrics, heuristic checklist, and literature review matrix.
+- **Research Instruments & Templates:** See the [`research/`](./research/) folder for consent form, 40-min protocol, counterbalancing schedule, questionnaires, rubrics, heuristic evaluation checklist, and literature review matrix.

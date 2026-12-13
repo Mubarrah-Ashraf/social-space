@@ -34,11 +34,12 @@
       });
     }
 
-    setState({ task, rankedIds, submitted, submissionResult }) {
+    setState({ task, rankedIds, submitted, submissionResult, meta }) {
       if (task) this.task = task;
       this.rankedIds = Array.isArray(rankedIds) ? [...rankedIds] : [];
       this.submitted = Boolean(submitted);
       this.submissionResult = submissionResult || null;
+      this.meta = meta || this.meta || {};
       this.render();
     }
 
@@ -58,12 +59,22 @@
 
       // Submission banner
       if (this.submitted && this.submissionResult) {
+        const qs = new URLSearchParams({
+          pid: this.meta?.participantId || '',
+          room: this.meta?.roomCode || '',
+          cond: this.meta?.condition || 'A',
+          task: this.task.id || 'island'
+        }).toString();
+
         this.bannerEl.classList.remove('hidden');
         this.bannerEl.innerHTML = `
           <strong>Group Ranking Submitted!</strong><br/>
           Collaboration Rubric Score: <strong>${this.submissionResult.totalScore} / ${this.submissionResult.maxScore}</strong>
           (Selection: ${this.submissionResult.selectionScore}/60, Order: ${this.submissionResult.orderingScore}/40)<br/>
           Completion Time: <strong>${this.submissionResult.completionTimeSec}s</strong>
+          <div style="margin-top:8px;">
+            <a href="/survey?${qs}" target="_blank" class="btn btn-primary btn-sm">Fill Post-Task Questionnaire ↗</a>
+          </div>
         `;
       } else {
         this.bannerEl.classList.add('hidden');
